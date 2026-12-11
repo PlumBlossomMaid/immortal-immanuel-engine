@@ -1,0 +1,22 @@
+# IDE
+.idea/*
+.vscode/*
+.vs/*
+
+# build
+build/*
+out/*
+install/*
+cmake-build-*/*
+packages/*
+
+# publish
+.backup/*
+
+# cache
+LuaSTG/backup/*
+LuaSTG/custom/*
+DirectX/DirectXSDK/backup/*
+
+# local-only research key (never publish)
+LuaSTG/LuaSTG/Custom/LocalKey.h

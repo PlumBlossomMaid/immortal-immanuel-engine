@@ -1,0 +1,361 @@
+diff --git a/.gitignore b/.gitignore
+index 27058c37..ab1c8b0f 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -17,3 +17,6 @@ packages/*
+ LuaSTG/backup/*
+ LuaSTG/custom/*
+ DirectX/DirectXSDK/backup/*
++
++# local-only research key (never publish)
++LuaSTG/LuaSTG/Custom/LocalKey.h
+diff --git a/LuaSTG/CMakeLists.txt b/LuaSTG/CMakeLists.txt
+index 39fe0570..ffc9140c 100644
+--- a/LuaSTG/CMakeLists.txt
++++ b/LuaSTG/CMakeLists.txt
+@@ -192,6 +192,7 @@ target_link_libraries(LuaSTG PRIVATE
+     pugixml
+     xxhash
+     YY_Thunks
++    windowsapp
+ )
+ 
+ set(LUASTG_BUILD_OUTPUT_DIR ${CMAKE_BINARY_DIR}/bin)
+diff --git a/LuaSTG/LuaSTG/Custom/AppFrameLuaEx.cpp b/LuaSTG/LuaSTG/Custom/AppFrameLuaEx.cpp
+index a0260cfa..f376e22b 100644
+--- a/LuaSTG/LuaSTG/Custom/AppFrameLuaEx.cpp
++++ b/LuaSTG/LuaSTG/Custom/AppFrameLuaEx.cpp
+@@ -1,83 +1,45 @@
+-#include "AppFrame.h"
+-#include "Config.h"
+-#include "Core/FileManager.hpp"
+-#include "Core/InitializeConfigure.hpp"
+-
+-#include "Platform/HResultChecker.hpp"
+-
+-namespace LuaSTGPlus
+-{
+-    bool AppFrame::OnLoadLaunchScriptAndFiles()
+-    {
+-        bool is_launch_loaded = false;
+-        #ifdef USING_LAUNCH_FILE
+-        spdlog::info("[luastg] 加载初始化脚本");
+-        std::vector<uint8_t> src;
+-        if (GFileManager().loadEx("launch", src))
+-        {
+-            if (SafeCallScript((char const*)src.data(), src.size(), "launch"))
+-            {
+-                is_launch_loaded = true;
+-                spdlog::info("[luastg] 加载脚本'launch'");
+-            }
+-            else
+-            {
+-                spdlog::error("[luastg] 加载初始化脚本'launch'失败");
+-            }
+-        }
+-        #endif
+-        if (!is_launch_loaded)
+-        {
+-            Core::InitializeConfigure config;
+-            if (config.loadFromFile("config.json"))
+-            {
+-                spdlog::info("[luastg] 发现配置文件'config.json'");
+-                LAPP.SetWindowed(!config.fullscreen_enable);
+-                LAPP.SetVsync(config.vsync_enable);
+-                LAPP.SetResolution(config.canvas_width, config.canvas_height);
+-                if (!config.target_graphics_device.empty())
+-                {
+-                    LAPP.SetPreferenceGPU(config.target_graphics_device.c_str());
+-                }
+-                is_launch_loaded = true;
+-            }
+-        }
+-        #ifdef USING_LAUNCH_FILE
+-        if (!is_launch_loaded)
+-        {
+-            spdlog::error("[luastg] 找不到文件'launch'");
+-        }
+-        #endif
+-
+-        return true;
+-    };
+-    
+-    bool AppFrame::OnLoadMainScriptAndFiles()
+-    {
+-        spdlog::info("[luastg] 加载入口点脚本");
+-        std::string_view entry_scripts[3] = {
+-            "core.lua",
+-            "main.lua",
+-            "src/main.lua",
+-        };
+-        std::vector<uint8_t> src;
+-        bool is_load = false;
+-        for (auto& v : entry_scripts)
+-        {
+-            if (GFileManager().loadEx(v, src))
+-            {
+-                if (SafeCallScript((char const*)src.data(), src.size(), v.data()))
+-                {
+-                    spdlog::info("[luastg] 加载脚本'{}'", v);
+-                    is_load = true;
+-                    break;
+-                }
+-            }
+-        }
+-        if (!is_load)
+-        {
+-            spdlog::error("[luastg] 找不到文件'{}'、'{}'或'{}'", entry_scripts[0], entry_scripts[1], entry_scripts[2]);
+-        }
+-        return true;
+-    }
+-}
++#include "AppFrame.h"
++#include "Config.h"
++#include "Core/FileManager.hpp"
++#include "GameResource/ResourcePassword.hpp"
++
++#include <spdlog/spdlog.h>
++#include <string_view>
++#include <vector>
++
++namespace LuaSTGPlus
++{
++    bool AppFrame::OnLoadLaunchScriptAndFiles()
++    {
++        // 挂载游戏资源包：脚本包、语言包（未加密）、资源包
++        auto& file_manager = GFileManager();
++        file_manager.loadFileArchive("scripts.pkg", GetGameName());
++        file_manager.loadFileArchive("lang.zip");
++        file_manager.loadFileArchive("assets.pkg", GetGameName());
++
++        std::vector<uint8_t> src;
++        if (file_manager.loadEx("launch", src)
++            && SafeCallScript((char const*)src.data(), src.size(), "launch"))
++        {
++            spdlog::info("[luastg] 已加载初始化脚本");
++            return true;
++        }
++
++        spdlog::error("[luastg] 加载初始化脚本失败");
++        return false;
++    }
++
++    bool AppFrame::OnLoadMainScriptAndFiles()
++    {
++        std::vector<uint8_t> src;
++        if (GFileManager().loadEx("core.lua", src)
++            && SafeCallScript((char const*)src.data(), src.size(), "core.lua"))
++        {
++            spdlog::info("[luastg] 已加载主脚本");
++            return true;
++        }
++
++        spdlog::error("[luastg] 加载主脚本失败");
++        return false;
++    }
++}
+diff --git a/LuaSTG/LuaSTG/Custom/Config.h b/LuaSTG/LuaSTG/Custom/Config.h
+index de6387da..6eec1619 100644
+--- a/LuaSTG/LuaSTG/Custom/Config.h
++++ b/LuaSTG/LuaSTG/Custom/Config.h
+@@ -5,7 +5,7 @@
+ // launch file
+ #define USING_LAUNCH_FILE
+ 
+-//#define USING_ENCRYPTION
++#define USING_ENCRYPTION
+ 
+ #define USING_DEAR_IMGUI
+ 
+diff --git a/LuaSTG/LuaSTG/Custom/ResourcePassword.cpp b/LuaSTG/LuaSTG/Custom/ResourcePassword.cpp
+index d56212ff..13f90039 100644
+--- a/LuaSTG/LuaSTG/Custom/ResourcePassword.cpp
++++ b/LuaSTG/LuaSTG/Custom/ResourcePassword.cpp
+@@ -1,6 +1,18 @@
+-﻿#include "GameResource/ResourcePassword.hpp"
++#include "GameResource/ResourcePassword.hpp"
++
++// 本地研究构建：把 key 放在 Custom/LocalKey.h（不纳入版本库），
++// 或通过编译选项 -DZZS_LOCAL_KEY="..." 提供。
++#if defined(__has_include)
++#  if __has_include("LocalKey.h")
++#    include "LocalKey.h"
++#  endif
++#endif
++
++#ifndef ZZS_LOCAL_KEY
++#error "No package password is bundled with this source tree. You must obtain the key through a legitimate channel (for example, from a copy of the game you legitimately own) and provide it yourself, either by defining ZZS_LOCAL_KEY or by creating Custom/LocalKey.h. Do not redistribute the key."
++#endif
+ 
+ std::string LuaSTGPlus::GetGameName()
+ {
+-	return "password";
++	return ZZS_LOCAL_KEY;
+ }
+diff --git a/LuaSTG/LuaSTG/Utility/xorshift.hpp b/LuaSTG/LuaSTG/Utility/xorshift.hpp
+index d211aa2f..46b31a08 100644
+--- a/LuaSTG/LuaSTG/Utility/xorshift.hpp
++++ b/LuaSTG/LuaSTG/Utility/xorshift.hpp
+@@ -37,11 +37,11 @@ namespace random
+         std::string_view name() override { return "splitmix64"; }
+ 
+     public:
+-        static uint64_t min()
++        static constexpr uint64_t min()
+         {
+             return UINT64_C(0);
+         }
+-        static uint64_t max()
++        static constexpr uint64_t max()
+         {
+             return UINT64_MAX;
+         }
+@@ -171,11 +171,11 @@ namespace random
+         virtual std::string_view name() { return "xoshiro128"; }
+ 
+     public:
+-        static uint32_t min()
++        static constexpr uint32_t min()
+         {
+             return UINT32_C(0);
+         }
+-        static uint32_t max()
++        static constexpr uint32_t max()
+         {
+             return UINT32_MAX;
+         }
+@@ -389,11 +389,11 @@ namespace random
+         virtual std::string_view name() { return "xoroshiro128"; }
+ 
+     public:
+-        static uint64_t min()
++        static constexpr uint64_t min()
+         {
+             return UINT64_C(0);
+         }
+-        static uint64_t max()
++        static constexpr uint64_t max()
+         {
+             return UINT64_MAX;
+         }
+@@ -622,11 +622,11 @@ namespace random
+         virtual std::string_view name() { return "xoshiro256"; }
+ 
+     public:
+-        static uint64_t min()
++        static constexpr uint64_t min()
+         {
+             return UINT64_C(0);
+         }
+-        static uint64_t max()
++        static constexpr uint64_t max()
+         {
+             return UINT64_MAX;
+         }
+@@ -840,11 +840,11 @@ namespace random
+         virtual std::string_view name() { return "xoshiro512"; }
+ 
+     public:
+-        static uint64_t min()
++        static constexpr uint64_t min()
+         {
+             return UINT64_C(0);
+         }
+-        static uint64_t max()
++        static constexpr uint64_t max()
+         {
+             return UINT64_MAX;
+         }
+@@ -1083,11 +1083,11 @@ namespace random
+         virtual std::string_view name() { return "xoroshiro1024"; }
+ 
+     public:
+-        static uint64_t min()
++        static constexpr uint64_t min()
+         {
+             return UINT64_C(0);
+         }
+-        static uint64_t max()
++        static constexpr uint64_t max()
+         {
+             return UINT64_MAX;
+         }
+diff --git a/cmake/import-harfbuzz.cmake b/cmake/import-harfbuzz.cmake
+index 9c79f79d..fde16870 100644
+--- a/cmake/import-harfbuzz.cmake
++++ b/cmake/import-harfbuzz.cmake
+@@ -29,7 +29,7 @@ if(libharfbuzz_ADDED)
+         COMMAND echo ${CMAKE_GENERATOR}
+         COMMAND echo ${CMAKE_GENERATOR_PLATFORM}
+         COMMAND echo $<CONFIG>
+-        COMMAND cmake -S ${libharfbuzz_source_dir} -B ${libharfbuzz_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} ${libharfbuzz_options}
++        COMMAND cmake -S ${libharfbuzz_source_dir} -B ${libharfbuzz_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ${libharfbuzz_options}
+         # magic target for MSVC
+         COMMAND cmake --build   ${libharfbuzz_build_dir} --config $<CONFIG> --target ALL_BUILD
+         COMMAND cmake --install ${libharfbuzz_build_dir} --config $<CONFIG> --prefix ${libharfbuzz_install_dir}
+diff --git a/cmake/import-typography.cmake b/cmake/import-typography.cmake
+index 9e364f45..776cbfcf 100644
+--- a/cmake/import-typography.cmake
++++ b/cmake/import-typography.cmake
+@@ -34,7 +34,7 @@ if(libfreetype_ADDED)
+         COMMAND echo ${CMAKE_GENERATOR}
+         COMMAND echo ${CMAKE_GENERATOR_PLATFORM}
+         COMMAND echo $<CONFIG>
+-        COMMAND cmake -S ${libfreetype_source_dir} -B ${libfreetype_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} ${libfreetype_options}
++        COMMAND cmake -S ${libfreetype_source_dir} -B ${libfreetype_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ${libfreetype_options}
+         # magic target for MSVC
+         COMMAND cmake --build   ${libfreetype_build_dir} --config $<CONFIG> --target ALL_BUILD
+         COMMAND cmake --install ${libfreetype_build_dir} --config $<CONFIG> --prefix ${libfreetype_install_dir}
+diff --git a/cmake/import-xiph.cmake b/cmake/import-xiph.cmake
+index 48b7afd4..796231ac 100644
+--- a/cmake/import-xiph.cmake
++++ b/cmake/import-xiph.cmake
+@@ -30,7 +30,7 @@ if(libogg_ADDED)
+         COMMAND echo ${CMAKE_GENERATOR}
+         COMMAND echo ${CMAKE_GENERATOR_PLATFORM}
+         COMMAND echo $<CONFIG>
+-        COMMAND cmake -S ${libogg_source_dir} -B ${libogg_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} ${libogg_options}
++        COMMAND cmake -S ${libogg_source_dir} -B ${libogg_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ${libogg_options}
+         # magic target for MSVC
+         COMMAND cmake --build   ${libogg_build_dir} --config $<CONFIG> --target ALL_BUILD
+         COMMAND cmake --install ${libogg_build_dir} --config $<CONFIG> --prefix ${libogg_install_dir}
+@@ -97,7 +97,7 @@ if(libvorbis_ADDED)
+         COMMAND echo ${CMAKE_GENERATOR}
+         COMMAND echo ${CMAKE_GENERATOR_PLATFORM}
+         COMMAND echo $<CONFIG>
+-        COMMAND cmake -S ${libvorbis_source_dir} -B ${libvorbis_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} ${libvorbis_options}
++        COMMAND cmake -S ${libvorbis_source_dir} -B ${libvorbis_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ${libvorbis_options}
+         # magic target for MSVC
+         COMMAND cmake --build   ${libvorbis_build_dir} --config $<CONFIG> --target ALL_BUILD
+         COMMAND cmake --install ${libvorbis_build_dir} --config $<CONFIG> --prefix ${libvorbis_install_dir}
+@@ -209,7 +209,7 @@ if(libflac_ADDED)
+         COMMAND echo ${CMAKE_GENERATOR}
+         COMMAND echo ${CMAKE_GENERATOR_PLATFORM}
+         COMMAND echo $<CONFIG>
+-        COMMAND cmake -S ${libflac_source_dir} -B ${libflac_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} ${libflac_options}
++        COMMAND cmake -S ${libflac_source_dir} -B ${libflac_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ${libflac_options}
+         # magic target for MSVC
+         COMMAND cmake --build   ${libflac_build_dir} --config $<CONFIG> --target ALL_BUILD
+         COMMAND cmake --install ${libflac_build_dir} --config $<CONFIG> --prefix ${libflac_install_dir}
+diff --git a/cmake/packages.z.cmake b/cmake/packages.z.cmake
+index 7d8a7a9b..cdd631e6 100644
+--- a/cmake/packages.z.cmake
++++ b/cmake/packages.z.cmake
+@@ -50,7 +50,7 @@ if(zlib_ng_ADDED AND minizip_ng_ADDED)
+         COMMAND echo ${CMAKE_GENERATOR}
+         COMMAND echo ${CMAKE_GENERATOR_PLATFORM}
+         COMMAND echo $<CONFIG>
+-        COMMAND cmake -S ${zlib_ng_source_dir} -B ${zlib_ng_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} ${zlib_ng_options}
++        COMMAND cmake -S ${zlib_ng_source_dir} -B ${zlib_ng_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ${zlib_ng_options}
+         COMMAND cmake --build   ${zlib_ng_build_dir} --config $<CONFIG> --target ALL_BUILD # magic target for MSVC
+         COMMAND cmake --install ${zlib_ng_build_dir} --config $<CONFIG> --prefix ${zlib_ng_install_dir}
+         COMMAND cmake -E rm -f ${zlib_ng_install_dir}/bin/zlib-ng$<$<CONFIG:Debug>:d>2.dll # remove dynamic libraries
+@@ -88,7 +88,7 @@ if(zlib_ng_ADDED AND minizip_ng_ADDED)
+         COMMAND echo ${CMAKE_GENERATOR}
+         COMMAND echo ${CMAKE_GENERATOR_PLATFORM}
+         COMMAND echo $<CONFIG>
+-        COMMAND cmake -S ${minizip_ng_source_dir} -B ${minizip_ng_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} ${minizip_ng_options}
++        COMMAND cmake -S ${minizip_ng_source_dir} -B ${minizip_ng_build_dir} -G ${CMAKE_GENERATOR} -A ${CMAKE_GENERATOR_PLATFORM} -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ${minizip_ng_options}
+         COMMAND cmake --build   ${minizip_ng_build_dir} --config $<CONFIG> --target ALL_BUILD # magic target for MSVC
+         COMMAND cmake --install ${minizip_ng_build_dir} --config $<CONFIG> --prefix ${minizip_ng_install_dir}
+         VERBATIM

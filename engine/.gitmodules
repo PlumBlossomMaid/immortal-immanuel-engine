@@ -1,0 +1,24 @@
+[submodule "imgui/imgui"]
+	path = imgui/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "imgui/implot"]
+	path = imgui/implot
+	url = https://github.com/epezent/implot.git
+[submodule "external/xmath"]
+	path = external/xmath
+	url = https://github.com/Legacy-LuaSTG-Engine/lstgx_Math.git
+[submodule "external/lua-cjson"]
+	path = external/lua-cjson
+	url = https://github.com/openresty/lua-cjson.git
+[submodule "external/tracy"]
+	path = external/tracy
+	url = https://github.com/wolfpld/tracy.git
+[submodule "doc"]
+	path = doc
+	url = https://github.com/Legacy-LuaSTG-Engine/LuaSTG-Sub-Documentation.git
+[submodule "external/image.qoi"]
+	path = external/image.qoi
+	url = https://github.com/phoboslab/qoi.git
+[submodule "external/luajit2"]
+	path = external/luajit2
+	url = https://github.com/Legacy-LuaSTG-Engine/LuaSTG-Sub-LuaJIT.git
