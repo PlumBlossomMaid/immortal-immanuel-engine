@@ -13,7 +13,7 @@
 | 发布日期 | 2024-10-02 |
 | 许可证 | MIT |
 | 主语言 | C++（CMake 构建） |
-| 本地位置 | `D:\东方资志疏\engine\`（`D:\lstg-engine` 是指向它的 ASCII 联接点） |
+| 本地位置 | `engine/`（本仓库） |
 
 选择依据：`game.exe` 的版本资源与 manifest 均为 `0.21.9.0`，程序集名 `ChuiKingShek.LuaSTG.Sub` 在上游 `write-version.lua` / `LuaSTG.manifest` 中已存在，不是私改标记。
 
@@ -52,7 +52,7 @@
 
 ### 踩过的坑（复用价值高）
 
-1. **CMake 3.31 在中文工作目录下崩溃**（`0xC0000409`，崩在编译器探测）。构建前必须 `cd /d D:\lstg-engine` 这类 ASCII 目录。
+1. **CMake 3.31 在中文工作目录下崩溃**（`0xC0000409`，崩在编译器探测）。构建前必须切到纯 ASCII 路径（如 `cd /d C:\src\lstg-engine`）。
 2. **不能用 Ninja 单配置生成器**：`cmake/import-*.cmake` 使用 `install/$<CONFIG>`、`-A ${CMAKE_GENERATOR_PLATFORM}`、`ALL_BUILD`，只适用于 Visual Studio 多配置生成器。
 3. **CMake 3.31 不认 VS 2026**（只到 VS 17 2022 生成器，且探测 MSVC 19.5x 会崩），必须用 CMake ≥ 4.2。
 4. **CMake 的 `file(DOWNLOAD)` 不读 git 的代理配置**，要显式设置 `HTTP(S)_PROXY` 环境变量；`set "VAR=value" &&` 必须加引号，否则尾空格会进变量。
@@ -68,7 +68,7 @@
 
 ## 5. 构建结果与验证（2026-12-11）
 
-**产物**：`D:\lstg-engine\build\vs\LuaSTG\Release\LuaSTG.exe`，4,692,992 字节，x86，构建时间 2026-12-11 00:59。
+**产物**：`engine\build\vs\LuaSTG\Release\LuaSTG.exe`，4,692,992 字节，x86，构建时间 2026-12-11 00:59（本机构建记录）。
 
 **为适配本机工具链打的三处构建补丁**（均不影响游戏逻辑）：
 
@@ -97,12 +97,15 @@
 ## 6. 目录约定
 
 ```
-D:\东方资志疏\
-├─ src\        游戏 Lua 源码（已解密解包）
-├─ assets\     游戏资源（已解密解包）
-├─ engine\     LuaSTG Sub v0.21.9 源码（git，detached at tag）
+<repo>\
+├─ engine\     LuaSTG Sub v0.21.9 源码（含复原的 Custom 层，依赖已内置）
 ├─ patches\    定制层复原文件与说明
-├─ run_pkg\    用原版 pkg 启动重建引擎的验证目录（硬链接，不占额外空间）
-├─ tools\      解包器、字符串比对、PE 探测等工具
-└─ docs\       本报告及后续架构文档
+├─ tools\      构建脚本、打包/解包器、字符串比对与 PE 探测
+├─ docs\       本报告
+└─ README.md   英 / 简中 / 繁中说明
+
+<game-root>\   自行购买的正版安装目录（不在本仓库）
+├─ scripts.pkg
+├─ assets.pkg
+└─ lang.zip
 ```

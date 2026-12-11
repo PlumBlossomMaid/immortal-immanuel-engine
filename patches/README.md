@@ -4,9 +4,11 @@
 
 ## 应用方法
 
+在仓库根目录执行：
+
 ```bat
-copy /y "D:\东方资志疏\patches\custom\AppFrameLuaEx.cpp"   "D:\东方资志疏\engine\LuaSTG\LuaSTG\Custom\AppFrameLuaEx.cpp"
-copy /y "D:\东方资志疏\patches\custom\ResourcePassword.cpp" "D:\东方资志疏\engine\LuaSTG\LuaSTG\Custom\ResourcePassword.cpp"
+copy /y "patches\custom\AppFrameLuaEx.cpp"    "engine\LuaSTG\LuaSTG\Custom\AppFrameLuaEx.cpp"
+copy /y "patches\custom\ResourcePassword.cpp" "engine\LuaSTG\LuaSTG\Custom\ResourcePassword.cpp"
 ```
 
 然后编辑 `engine\LuaSTG\LuaSTG\Custom\Config.h`，取消这一行的注释：

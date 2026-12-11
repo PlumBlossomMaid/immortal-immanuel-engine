@@ -1,8 +1,16 @@
 # -*- coding: utf-8 -*-
-import subprocess, re
+"""Probe which upstream release a binary most likely came from.
 
-REPO = r'D:\东方资志疏\engine'
-EXE = r'D:\东方资志疏\game.exe'
+Usage:
+    python tools/tag_fingerprint.py [engine-repo] [exe]
+
+Defaults: ./engine (git repository with upstream tags), ./game.exe
+"""
+import os, re, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'engine')
+EXE = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'game.exe')
 tags = ['v0.21.2', 'v0.21.9', 'v0.21.13', 'v0.21.21', 'v0.21.24', 'v0.21.100', 'v0.21.129']
 probes = ['ParticleGetn', 'ExtractRes', '发现配置文件', 'LoadModel', 'SetSwapChainScalingMode',
           'LoadArchive', '已加载主脚本', '已加载初始化脚本']

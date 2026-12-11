@@ -1,7 +1,16 @@
 # -*- coding: utf-8 -*-
+"""Dump printable runs from a byte range of a binary.
+
+Usage:
+    python tools/pe_strings.py <exe> <start-hex> <end-hex>
+"""
 import sys
-p = r'D:\东方资志疏\game.exe'
-start, end = int(sys.argv[1], 16), int(sys.argv[2], 16)
+
+if len(sys.argv) < 4:
+    sys.exit(__doc__)
+
+p = sys.argv[1]
+start, end = int(sys.argv[2], 16), int(sys.argv[3], 16)
 d = open(p, 'rb').read()[start:end]
 cur = bytearray(); off = start
 for i, c in enumerate(d):

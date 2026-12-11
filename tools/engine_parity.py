@@ -1,10 +1,20 @@
 # -*- coding: utf-8 -*-
-"""引擎一致性检测：归一化字符串比对 + Lua API 覆盖检查。"""
+"""Engine parity check: normalized string diff + Lua API coverage.
+
+Usage (run from the repository root):
+    python tools/engine_parity.py [exe] [engine-src] [game-lua-src]
+
+Defaults:
+    exe            ./game.exe      (the commercial binary; you must own it)
+    engine-src     ./engine        (this repository)
+    game-lua-src   ./src           (game scripts, not redistributed here)
+"""
 import os, re, sys, json, collections
 
-EXE = r'D:\东方资志疏\game.exe'
-SRC = r'D:\东方资志疏\engine'
-GAME_SRC = r'D:\东方资志疏\src'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'game.exe')
+SRC = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'engine')
+GAME_SRC = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ROOT, 'src')
 TEXT_EXT = {'.cpp', '.h', '.hpp', '.c', '.cc', '.lua', '.rc', '.manifest', '.txt',
             '.md', '.cmake', '.json', '.yml', '.yaml', '.ps1', '.py', '.bat', '.inl'}
 
@@ -43,7 +53,7 @@ def source_literals(root):
     lits = set()
     files = 0
     for dp, dn, fn in os.walk(root):
-        if '.git' in dp.split(os.sep):
+        if '.git' in dp.split(os.sep) or 'build' in dp.split(os.sep):
             continue
         for f in fn:
             if os.path.splitext(f)[1].lower() not in TEXT_EXT:
@@ -86,14 +96,16 @@ def main():
     for s in sorted(miss, key=len, reverse=True)[:50]:
         print('  MISS |', s[:150])
 
-    # 反向：源码字面量不在 exe（只统计引擎日志类）
     ex_joined = ''
     src_only = [s for s in lits if ('[luastg]' in s or '[core]' in s) and len(s) > 10 and s not in ex]
     print('\nsource log literals absent from exe:', len(src_only))
     for s in sorted(src_only, key=len, reverse=True)[:30]:
         print('  SRCONLY |', s[:150])
 
-    # Lua API 覆盖
+    if not os.path.isdir(GAME_SRC):
+        print('\ngame script directory not found, skipped Lua API check:', GAME_SRC)
+        return
+
     apis = collections.Counter()
     for dp, dn, fn in os.walk(GAME_SRC):
         for f in fn:
